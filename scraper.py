@@ -17,11 +17,14 @@ load_dotenv()
 
 # Titles rejected immediately before fetching full descriptions (saves requests & tokens)
 PREFILTER_TITLE_BLOCKLIST = re.compile(
-    r"\b(phd|doctorate|postdoc|afstudeerstage|afstudeeropdracht|graduation|thesis|master\s*thesis|stage|stagaire)\b",
+    r"\b(phd|doctorate|postdoc|afstudeerstage|afstudeeropdracht|graduation|thesis|master\s*thesis|stage|stagaire|senior|lead|principal|staff|director)\b",
     re.IGNORECASE,
 )
 
 EXCLUDED_LOCATIONS = ("france", "paris", "île-de-france", "lyon", "bordeaux", "toulouse", "annecy", "la ciotat")
+
+# LinkedIn recency filter: r2592000 = past 30 days
+LINKEDIN_TIME_WINDOW = "r2592000"
 
 
 def _get_headers(extra=None):
@@ -54,91 +57,100 @@ def _fetch_linkedin_jobs(limit=45):
         ("Netherlands", "(Machine Learning OR AI OR Audio OR Python) Intern", 2),
     ]
 
-    for country, keywords, pages in search_plan:
-        if len(jobs) >= limit:
-            break
+    with requests.Session() as session:
+        session.headers.update(_get_headers())
 
-        query = quote_plus(keywords)
-        location = quote_plus(country)
-
-        for page in range(pages):
+        for country, keywords, pages in search_plan:
             if len(jobs) >= limit:
                 break
 
-            start = page * 10
-            search_url = (
-                "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
-                f"?keywords={query}&location={location}&f_E=1&start={start}"
-            )
+            query = quote_plus(keywords)
+            location = quote_plus(country)
 
-            try:
-                resp = requests.get(search_url, headers=_get_headers(), timeout=15)
-                if resp.status_code != 200:
-                    print(f"    [-] LinkedIn ({country}, page {page + 1}) returned HTTP {resp.status_code}.")
+            for page in range(pages):
+                if len(jobs) >= limit:
                     break
 
-                soup = BeautifulSoup(resp.text, "html.parser")
-                cards = soup.find_all("li")
-                if not cards:
-                    break
+                start = page * 10
+                search_url = (
+                    "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
+                    f"?keywords={query}&location={location}&f_E=1&f_TPR={LINKEDIN_TIME_WINDOW}&start={start}"
+                )
 
-                for card in cards:
-                    if len(jobs) >= limit:
+                try:
+                    resp = session.get(search_url, timeout=15)
+                    if resp.status_code == 429:
+                        time.sleep(3.0)
+                        resp = session.get(search_url, timeout=15)
+                    if resp.status_code != 200:
+                        print(f"    [-] LinkedIn ({country}, page {page + 1}) returned HTTP {resp.status_code}.")
                         break
 
-                    title_el = card.find("h3", class_="base-search-card__title")
-                    company_el = card.find("h4", class_="base-search-card__subtitle")
-                    loc_el = card.find("span", class_="job-search-card__location")
-                    link_el = card.find("a", class_="base-card__full-link")
+                    soup = BeautifulSoup(resp.text, "html.parser")
+                    cards = soup.find_all("li")
+                    if not cards:
+                        break
 
-                    if not title_el or not link_el:
-                        continue
+                    for card in cards:
+                        if len(jobs) >= limit:
+                            break
 
-                    title = title_el.get_text(strip=True)
-                    company = company_el.get_text(strip=True) if company_el else "Unknown"
-                    loc = loc_el.get_text(strip=True) if loc_el else country
-                    job_url = link_el.get("href", "").split("?")[0]
+                        title_el = card.find("h3", class_="base-search-card__title")
+                        company_el = card.find("h4", class_="base-search-card__subtitle")
+                        loc_el = card.find("span", class_="job-search-card__location")
+                        link_el = card.find("a", class_="base-card__full-link")
 
-                    # Skip France / excluded regions and obvious PhD/Thesis/Stage titles early
-                    if any(ex in loc.lower() for ex in EXCLUDED_LOCATIONS):
-                        continue
-                    if PREFILTER_TITLE_BLOCKLIST.search(title):
-                        continue
+                        if not title_el or not link_el:
+                            continue
 
-                    job_id_match = re.search(r"-(\d+)(?:/|$)", job_url)
-                    job_id = job_id_match.group(1) if job_id_match else job_url
-                    if job_id in seen_ids:
-                        continue
-                    seen_ids.add(job_id)
+                        title = title_el.get_text(strip=True)
+                        company = company_el.get_text(strip=True) if company_el else "Unknown"
+                        loc = loc_el.get_text(strip=True) if loc_el else country
+                        job_url = link_el.get("href", "").split("?")[0]
 
-                    # Pull full posting description directly without Selenium
-                    description = ""
-                    if job_id_match:
-                        time.sleep(0.7)
-                        detail_url = f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{job_id}"
-                        detail_resp = requests.get(detail_url, headers=_get_headers(), timeout=10)
-                        if detail_resp.status_code == 200:
-                            detail_soup = BeautifulSoup(detail_resp.text, "html.parser")
-                            desc_el = detail_soup.find("div", class_="show-more-less-html__markup")
-                            if desc_el:
-                                description = desc_el.get_text(separator=" ", strip=True)
+                        # Skip excluded regions and obvious PhD/Thesis/Senior titles early
+                        if any(ex in loc.lower() for ex in EXCLUDED_LOCATIONS):
+                            continue
+                        if PREFILTER_TITLE_BLOCKLIST.search(title):
+                            continue
 
-                    jobs.append(
-                        {
-                            "title": title,
-                            "company": company,
-                            "location": loc,
-                            "url": job_url,
-                            "description": description or f"{title} at {company} ({loc})",
-                            "source": f"LinkedIn ({country})",
-                        }
-                    )
+                        job_id_match = re.search(r"-(\d+)(?:/|$)", job_url)
+                        job_id = job_id_match.group(1) if job_id_match else job_url
+                        if job_id in seen_ids:
+                            continue
+                        seen_ids.add(job_id)
 
-                time.sleep(1.0)  # Respectful pause between search pages
+                        # Pull full posting description directly without a headless browser
+                        description = ""
+                        if job_id_match:
+                            time.sleep(0.7)
+                            detail_url = f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{job_id}"
+                            detail_resp = session.get(detail_url, timeout=10)
+                            if detail_resp.status_code == 429:
+                                time.sleep(3.0)
+                                detail_resp = session.get(detail_url, timeout=10)
+                            if detail_resp.status_code == 200:
+                                detail_soup = BeautifulSoup(detail_resp.text, "html.parser")
+                                desc_el = detail_soup.find("div", class_="show-more-less-html__markup")
+                                if desc_el:
+                                    description = desc_el.get_text(separator=" ", strip=True)
 
-            except Exception as exc:
-                print(f"    [-] Warning: LinkedIn scrape failed for {country}: {exc}")
-                break
+                        jobs.append(
+                            {
+                                "title": title,
+                                "company": company,
+                                "location": loc,
+                                "url": job_url,
+                                "description": description or f"{title} at {company} ({loc})",
+                                "source": f"LinkedIn ({country})",
+                            }
+                        )
+
+                    time.sleep(1.0)  # Respectful pause between search pages
+
+                except Exception as exc:
+                    print(f"    [-] Warning: LinkedIn scrape failed for {country}: {exc}")
+                    break
 
     if not jobs:
         print("    [-] No active LinkedIn internship postings matched in Germany/Netherlands.")
