@@ -1,36 +1,56 @@
 """
-Main Execution Script: Coordinates scraping, matching, and HTML dashboard rendering.
+Main Execution Script: Coordinates scraping, parallel AI matching, and HTML dashboard rendering.
 """
-import webbrowser
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import html
 import os
-from scraper import fetch_jobs_from_feed
+import webbrowser
+
 from matcher import evaluate_job
+from scraper import fetch_jobs_from_feed
+
 
 def generate_html_report(evaluated_jobs, filename="report.html"):
     """
-    Builds a clean, dark-themed HTML report displaying matched positions.
+    Builds a clean, dark-themed HTML report displaying matched positions and AI reasoning.
     """
     cards_html = ""
     for job in evaluated_jobs:
-        matched_tags = "".join([f'<span class="badge match">{s}</span>' for s in job["matched_skills"]])
-        missing_tags = "".join([f'<span class="badge miss">{s}</span>' for s in job["missing_skills"]])
-        
+        title = html.escape(job.get("title", "Untitled"))
+        company = html.escape(job.get("company", "Unknown"))
+        location = html.escape(job.get("location", "Europe"))
+        source = html.escape(job.get("source", "Aggregator"))
+        reason = html.escape(job.get("ai_reason", ""))
+        url = html.escape(job.get("url", "#"), quote=True)
+        score = int(job.get("score", 0))
+
+        badge_color = "#16a34a" if score >= 75 else ("#0284c7" if score >= 55 else "#475569")
+        matched_tags = "".join(
+            f'<span class="badge match">{html.escape(s)}</span>' for s in job.get("matched_skills", [])
+        )
+        missing_tags = "".join(
+            f'<span class="badge miss">{html.escape(s)}</span>' for s in job.get("missing_skills", [])
+        )
+        reason_block = f'<div class="ai-note"><strong>AI Assessment:</strong> {reason}</div>' if reason else ""
+
         cards_html += f"""
         <div class="card">
             <div class="header">
                 <div>
-                    <h2 class="job-title">{job['title']}</h2>
-                    <div class="company-info">{job['company']} • <span class="location">{job['location']}</span></div>
+                    <h2 class="job-title">{title}</h2>
+                    <div class="company-info">{company} • <span class="location">{location}</span></div>
                 </div>
-                <div class="score-badge">%{job['score']} Match</div>
+                <div class="score-badge" style="background:{badge_color};">%{score} Match</div>
             </div>
-            
+
+            {reason_block}
+
             <div class="skill-row"><span class="label">Matched Competencies:</span> {matched_tags if matched_tags else '<span>General Domain Fit</span>'}</div>
             <div class="skill-row"><span class="label">Growth Areas:</span> {missing_tags}</div>
 
             <div class="footer">
-                <span class="source-tag">Source: {job['source']}</span>
-                <a href="{job['url']}" target="_blank" class="apply-btn">View & Apply ↗</a>
+                <span class="source-tag">Source: {source}</span>
+                <a href="{url}" target="_blank" rel="noopener noreferrer" class="apply-btn">View & Apply ↗</a>
             </div>
         </div>
         """
@@ -47,11 +67,12 @@ def generate_html_report(evaluated_jobs, filename="report.html"):
         h1 {{ font-size: 22px; margin: 0 0 4px 0; color: #38bdf8; font-weight: 700; }}
         p.subtitle {{ color: #94a3b8; margin: 0 0 20px 0; font-size: 13px; }}
         .card {{ background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 14px 18px; margin-bottom: 12px; }}
-        .header {{ display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }}
+        .header {{ display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; gap: 12px; }}
         .job-title {{ font-size: 16px; margin: 0 0 2px 0; color: #ffffff; font-weight: 600; }}
         .company-info {{ font-size: 13px; color: #94a3b8; }}
         .location {{ color: #38bdf8; }}
-        .score-badge {{ background: #0284c7; color: #ffffff; font-weight: 700; padding: 3px 10px; border-radius: 12px; font-size: 12px; white-space: nowrap; }}
+        .score-badge {{ color: #ffffff; font-weight: 700; padding: 3px 10px; border-radius: 12px; font-size: 12px; white-space: nowrap; }}
+        .ai-note {{ background: #0f172a; border-left: 3px solid #38bdf8; padding: 8px 10px; border-radius: 4px; font-size: 12px; color: #cbd5e1; margin: 8px 0; line-height: 1.4; }}
         .skill-row {{ font-size: 12px; margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }}
         .skill-row .label {{ color: #64748b; font-weight: 600; margin-right: 4px; }}
         .badge {{ font-size: 11px; padding: 2px 6px; border-radius: 4px; }}
@@ -76,6 +97,7 @@ def generate_html_report(evaluated_jobs, filename="report.html"):
         file.write(html_content)
     print(f"\n[+] Report generated successfully: {filename}")
 
+
 def main():
     print("=" * 60)
     print("   AI CAREER AGENT: Ingesting & Evaluating Roles...")
@@ -85,20 +107,25 @@ def main():
     print(f"[+] Total raw opportunities collected: {len(raw_jobs)}")
 
     evaluated_jobs = []
-    for job in raw_jobs:
-        evaluated = evaluate_job(job)
-        if evaluated:
-            evaluated_jobs.append(evaluated)
+    if raw_jobs:
+        print("[*] Evaluating shortlisted postings with Claude AI (5 workers)...")
+        with ThreadPoolExecutor(max_workers=5) as executor:
+            futures = [executor.submit(evaluate_job, job) for job in raw_jobs]
+            for future in as_completed(futures):
+                result = future.result()
+                if result:
+                    evaluated_jobs.append(result)
 
     evaluated_jobs.sort(key=lambda x: x["score"], reverse=True)
     top_jobs = evaluated_jobs[:15]
 
-    print(f"[+] Verified Summer 2027 positions identified: {len(top_jobs)}\n")
+    print(f"\n[+] Verified Summer 2027 positions identified: {len(top_jobs)}\n")
     for idx, item in enumerate(top_jobs, 1):
         print(f" {idx}. [{item['score']}%] {item['title']} @ {item['company']} ({item['location']})")
 
     generate_html_report(top_jobs)
     webbrowser.open("file://" + os.path.realpath("report.html"))
+
 
 if __name__ == "__main__":
     main()
