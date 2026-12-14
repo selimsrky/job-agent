@@ -17,7 +17,7 @@ load_dotenv()
 
 # Titles rejected immediately before fetching full descriptions (saves requests & tokens)
 PREFILTER_TITLE_BLOCKLIST = re.compile(
-    r"\b(phd|doctorate|postdoc|afstudeerstage|afstudeeropdracht|graduation|thesis|master\s*thesis|stage|stagaire|senior|lead|principal|staff|director)\b",
+    r"\b(phd|doctorate|postdoc|afstudeerstage|afstudeeropdracht|meewerkstage|pflichtpraktikum|stagiair|graduation|thesis|master\s*thesis|bachelor\s*thesis|abschlussarbeit|werkstudent|working\s*student|studentische\s*hilfskraft|stage|stagaire|senior|lead|principal|staff|director)\b",
     re.IGNORECASE,
 )
 
@@ -50,11 +50,12 @@ def _fetch_linkedin_jobs(limit=45):
     jobs = []
     seen_ids = set()
 
-    # Targeted searches: Germany (Intern + Werkstudent) and Netherlands (Intern)
+    # Targeted searches: English-first Summer & AI/ML Internships (DE, NL, CH)
     search_plan = [
-        ("Germany", "(Machine Learning OR AI OR Audio OR Speech) Intern", 2),
-        ("Germany", "(Machine Learning OR AI OR Python) Werkstudent", 2),
-        ("Netherlands", "(Machine Learning OR AI OR Audio OR Python) Intern", 2),
+        ("Germany", "(Machine Learning OR AI OR LLM OR Audio) Summer Intern", 2),
+        ("Netherlands", "(Machine Learning OR AI OR Data OR Python) Summer Intern", 2),
+        ("Switzerland", "(Machine Learning OR AI OR NLP OR Audio) Intern", 2),
+        ("Germany", "(Machine Learning OR AI OR NLP) Intern", 1),
     ]
 
     with requests.Session() as session:
