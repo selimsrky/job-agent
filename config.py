@@ -1,88 +1,52 @@
-"""
-Configuration and Technical Candidate Profile Specification.
-Includes strict graduation/off-cycle exclusions and candidate preferences.
-"""
-
 USER_PROFILE = {
     "name": "Selim Sarıkaya",
-    "degree": "B.Sc. in Computer Engineering (Undergraduate, MEF University)",
+    "degree": "B.Sc. in Computer Engineering (3rd Year, MEF University)",
     "citizenship": "Hungarian & Turkish Citizen (EU Passport)",
-    
-    # Target roles for automated ingestion
+
+    # Target internship roles
     "target_roles": [
-        "Machine Learning Intern",
-        "AI Engineer Intern",
-        "Audio AI Intern",
-        "Speech Recognition Intern",
-        "NLP / LLM Intern",
-        "Python Developer Intern",
-        "Software Engineering Intern"
+        "Machine Learning Intern", "AI Engineer Intern", "Audio AI Intern",
+        "NLP Intern", "Python Developer Intern", "Data Science Intern"
     ],
 
-    # Core technical skills extracted directly from Resume
+    # Core technical competencies extracted from CV
     "skills": [
-        # Programming & Core Foundations
-        "python", "pytorch", "c++", "java", "sql", "linux", "bash",
-        # Audio & Speech AI Domain
-        "librosa", "whisper", "speech recognition", "dsp", "digital signal processing",
-        "stft", "spectrogram", "mel-spectrogram", "ffmpeg", "audio classification",
-        # Machine Learning, Deep Learning & NLP
-        "deep learning", "machine learning", "cnn", "2d cnn", "nlp", "nlg",
+        "python", "pytorch", "sql", "linux", "bash",
+        "librosa", "whisper", "speech recognition", "dsp", "stft", "mel-spectrogram", "ffmpeg",
+        "deep learning", "machine learning", "cnn", "nlp", "nlg",
         "large language models", "llm", "knowledge graphs", "neo4j", "sparql", "wikidata",
-        "scikit-learn", "numpy", "pandas",
-        # DevOps & Engineering
-        "docker", "git", "github", "containerization", "rest api"
+        "scikit-learn", "numpy", "pandas", "docker", "git"
     ],
 
-    # Secondary languages: acceptable ONLY IF Python is also supported as an alternative
-    "unpreferred_languages": ["c#", ".net", "golang", "ruby", "rust"],
+    # Languages rejected unless Python is explicitly present
+    "unpreferred_languages": ["c#", ".net", "golang", "ruby", "rust", "c++", "c", "java", "php"],
 
-    # Mandatory title keywords to enforce student/intern scope
+    # Title keywords indicating relevant B.Sc. internship or engineering roles
     "mandatory_title_keywords": [
-        "intern", "internship", "trainee", "praktikum", "praktikant", "student", 
-        "working student", "werkstudent", "junior", "engineer", "developer", 
-        "machine learning", "ml", "ai", "data", "software", "research"
+        "intern", "internship", "praktikum", "trainee", "student",
+        "machine learning", "ml", "ai", "data", "software", "python", "backend", "research"
     ],
 
-    # Hard blacklist: Exclude thesis/graduation roles, off-cycle spring starts, and senior roles
+    # Strict blacklist keywords (unambiguous disqualifiers rejected before LLM scoring)
     "blacklist_keywords": [
-        # Dutch/German thesis and graduation projects (incompatible with 3-month summer internship)
-        "graduation assignment", "graduation project", "graduation thesis", 
-        "afstudeerstage", "afstuderen", "master thesis", "bachelor thesis", 
-        "master's thesis", "diplomarbeit", "thesis internship", "thesis project",
-
-        # Off-cycle spring/winter start dates and long commitments
-        "january", "february", "march", "april", "spring 2027", "winter 2027",
-        "start: february", "starting in february", "start: march", "starting in march",
-        "6 months", "six months", "full year", "12 months", "one year",
-
-        # Non-engineering and operational departments
-        "social media", "marketing", "sales", "recruiter", "talent acquisition",
-        "human resources", "compliance", "accountant", "receptionist", "content creator",
-
-        # Seniority and tenure levels unsuitable for undergraduates
-        "phd", "doctorate", "postdoc", "senior", "lead", "principal", "staff engineer",
-        "5+ years", "7+ years", "10+ years"
+        # Irrelevant / non-engineering roles
+        "customer success", "office assistant", "freelance writer", "sales", "marketing",
+        "trainer", "annotation", "data entry", "support", "customer service", "abteilungsleiter", "assistenz",
+        # Mandatory non-English language requirements
+        "dutch speaker", "german speaker", "fluent german", "fluent dutch", "french",
+        # Local part-time student contracts, thesis-only roles, and senior positions
+        "werkstudent", "working student", "studentische hilfskraft",
+        "graduation project", "afstudeerstage", "abschlussarbeit", "senior", "lead", "principal"
     ],
 
-    # Priority target summer keywords (June - September/October window)
-    "summer_boost_keywords": [
-        "summer", "summer 2027", "june", "july", "august", "3 months", "three months", "summer intern"
-    ],
-
-    # Regional target locations across Europe and remote ecosystems
-    "allowed_locations": [
-        "remote", "europe", "germany", "deutschland", "netherlands", "amsterdam",
-        "berlin", "munich", "worldwide", "eu", "anywhere", "switzerland", "austria"
-    ]
+    "summer_boost_keywords": ["summer", "summer 2027", "late may", "june", "july", "august", "september"],
+    "allowed_locations": ["remote", "europe", "germany", "netherlands", "eu", "worldwide"]
 }
 
-# Emulated browser headers to avoid automated scraping blocks
+# Standard browser headers for HTTP requests
 HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/124.0.0.0 Safari/537.36"
-    ),
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "application/json, text/plain, */*",
     "Accept-Language": "en-US,en;q=0.9",
+    "Accept-Encoding": "gzip, deflate"
 }
